@@ -1,0 +1,752 @@
+openapi: 3.1.0
+info:
+  title: fluffygamenights API
+  version: 0.1.0
+  description: |
+    Backend API for the fluffygamenights online board-game store. This file currently covers the catalog, auth and profile (including order history) slices; other areas (cart, checkout, reviews, admin) will be added as new paths and components.
+
+    Conventions
+    - JSON bodies use camelCase property names.
+    - Money is an integer number of cents (CAD), e.g. `priceCents: 5499` is $54.99.
+    - Timestamps are ISO-8601 in UTC (e.g. `2026-01-31T14:05:00Z`). The business time zone is `America/Toronto`.
+    - Identifiers are numeric (int64). Products additionally have a unique string `sku` such as `g001`.
+    - Authentication: `Authorization: Bearer <JWT>` (scheme `bearerAuth`). Guest carts use the `X-Cart-Id` request header (scheme `cartId`). Catalog endpoints are public; operations that need a signed-in user declare `security: [{ bearerAuth: [] }]`.
+    - Logout is client-side: there is no logout endpoint, the client simply discards its JWT.
+    - Paged lists return `{ items, page, size, totalItems, totalPages }` with a 0-based `page`.
+    - Errors return `{ code, message, details[] }` using the `Error` schema.
+servers:
+  - url: /api
+security: []  # public by default; protected operations declare their own security
+tags:
+  - name: catalog
+    description: Public product catalog.
+  - name: auth
+    description: Registration and login. Logout is client-side (discard the JWT).
+  - name: profile
+    description: The signed-in customer's profile, saved card and order history.
+paths:
+  /products:
+    get:
+      operationId: listProducts
+      summary: List and search active products
+      description: |
+        Returns a page of active products. Inactive products are never listed.
+        Results are ordered by `sort`; ties are always broken by product `id` ascending so paging is stable.
+      tags: [catalog]
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive keyword matched against name, description, brand and mechanics.
+          schema: { type: string }
+        - name: category
+          in: query
+          description: Category slug.
+          schema: { type: string }
+        - name: brand
+          in: query
+          description: Brand (publisher) name.
+          schema: { type: string }
+        - name: mechanic
+          in: query
+          description: Mechanic name.
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [price_asc, price_desc, name_asc, name_desc]
+            default: name_asc
+        - name: page
+          in: query
+          description: 0-based page index.
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 48, default: 12 }
+      responses:
+        "200":
+          description: A page of products.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /products/bestsellers:
+    get:
+      operationId: listBestsellers
+      summary: Best-selling active products
+      description: |
+        Ordered by units sold, descending. Before any sales exist, falls back to highest `reviewCount`, then `name` ascending.
+      tags: [catalog]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 8 }
+      responses:
+        "200":
+          description: Bestselling products.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /products/{id}:
+    get:
+      operationId: getProduct
+      summary: Get one product
+      tags: [catalog]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /categories:
+    get:
+      operationId: listCategories
+      summary: List categories
+      description: "`count` is the number of active products in the category."
+      tags: [catalog]
+      responses:
+        "200":
+          description: All categories.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /brands:
+    get:
+      operationId: listBrands
+      summary: List brands
+      description: "`count` is the number of active products for the brand."
+      tags: [catalog]
+      responses:
+        "200":
+          description: All brands.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Brand"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /auth/register:
+    post:
+      operationId: register
+      summary: Create a customer account
+      description: |
+        Creates a CUSTOMER account and signs the user in. If `billingSameAsShipping` is `false`, `billingAddress` is required (otherwise it is ignored and the shipping address is used).
+
+        If `card` is provided, the server sends the card to the payment service to obtain a token and stores only a `CardSummary` (brand, last 4 digits, expiry) plus the token. The CVV is never stored. A card that cannot be tokenized is rejected with `400 VALIDATION_ERROR` and a detail with field `card.number`.
+
+        If `guestCartId` is provided (or, when absent, the `X-Cart-Id` header), the guest cart is attached to the new account and returned in `cart`.
+      tags: [auth]
+      security:
+        - {}
+        - cartId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: An account with that email already exists (`EMAIL_TAKEN`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /auth/login:
+    post:
+      operationId: login
+      summary: Sign in
+      description: |
+        Returns a JWT plus the user's profile and cart. If `guestCartId` is provided (or, when absent, the `X-Cart-Id` header), the guest cart is merged into the user's cart; changes made while merging (quantities reduced to available stock, unavailable lines removed, lines merged) are reported in `adjustments`.
+
+        Logout is client-side: discard the JWT. There is no server-side logout endpoint.
+      tags: [auth]
+      security:
+        - {}
+        - cartId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          description: Unknown email or wrong password (`INVALID_CREDENTIALS`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /me:
+    get:
+      operationId: getMe
+      summary: Get the signed-in user's profile
+      tags: [profile]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateMe
+      summary: Update the signed-in user's profile
+      description: |
+        Replaces name, addresses and billing preference. If `billingSameAsShipping` is `false`, `billingAddress` is required. `card` omitted or `null` keeps the existing saved card; providing a card replaces it (tokenized as at registration, CVV never stored; an untokenizable card yields `400 VALIDATION_ERROR` with field `card.number`).
+      tags: [profile]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeRequest"
+      responses:
+        "200":
+          description: The updated profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /me/password:
+    put:
+      operationId: changePassword
+      summary: Change the signed-in user's password
+      description: A wrong `currentPassword` yields `400 VALIDATION_ERROR` with a detail whose field is `currentPassword`.
+      tags: [profile]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204":
+          description: Password changed.
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /me/orders:
+    get:
+      operationId: listMyOrders
+      summary: List the signed-in user's orders
+      description: Newest first (`createdAt` descending, ties broken by `id` descending).
+      tags: [profile]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: 0-based page index.
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        "200":
+          description: A page of order summaries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderSummaryPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /me/orders/{id}:
+    get:
+      operationId: getMyOrder
+      summary: Get one of the signed-in user's orders
+      description: Returns `404 NOT_FOUND` for an order that does not exist or belongs to someone else.
+      tags: [profile]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT returned by `/auth/login` or `/auth/register`.
+    cartId:
+      type: apiKey
+      in: header
+      name: X-Cart-Id
+      description: Guest cart identifier (a `cartId` previously returned by the API).
+  responses:
+    ValidationError:
+      description: Invalid request parameters (`VALIDATION_ERROR`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Resource not found, or inactive (`NOT_FOUND`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthenticated:
+      description: Missing, invalid or expired JWT (`UNAUTHENTICATED`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: Too many requests (`RATE_LIMITED`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Product:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - sku
+        - name
+        - description
+        - category
+        - brand
+        - mechanics
+        - priceCents
+        - stock
+        - active
+        - imageUrl
+        - minPlayers
+        - maxPlayers
+        - playMinutes
+        - minAge
+        - complexity
+        - moods
+        - bundleRole
+        - rulesSummary
+        - rulesUrl
+        - lowStockThreshold
+        - avgRating
+        - reviewCount
+      properties:
+        id: { type: integer, format: int64 }
+        sku: { type: string, description: Unique stock-keeping code., examples: [g001] }
+        name: { type: string }
+        description: { type: string }
+        category: { type: string, description: Category slug., examples: [strategy] }
+        brand: { type: string, description: Publisher name. }
+        mechanics: { type: array, items: { type: string } }
+        priceCents: { type: integer, minimum: 0, description: Price in cents. }
+        stock: { type: integer, minimum: 0 }
+        active: { type: boolean }
+        imageUrl: { type: string, examples: [/img/g001.webp] }
+        minPlayers: { type: integer, minimum: 1 }
+        maxPlayers: { type: integer, minimum: 1 }
+        playMinutes: { type: integer, minimum: 1 }
+        minAge: { type: integer, minimum: 0 }
+        complexity: { type: integer, minimum: 1, maximum: 5 }
+        moods: { type: array, items: { type: string } }
+        bundleRole:
+          type: [string, "null"]
+          enum: [MAIN, FILLER, ACCESSORY, null]
+        rulesSummary: { type: string }
+        rulesUrl: { type: [string, "null"] }
+        lowStockThreshold: { type: integer, minimum: 0 }
+        avgRating: { type: [number, "null"], minimum: 0, maximum: 5 }
+        reviewCount: { type: integer, minimum: 0 }
+    ProductPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Product" }
+        page: { type: integer, minimum: 0, description: 0-based page index. }
+        size: { type: integer, minimum: 1 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    Category:
+      type: object
+      additionalProperties: false
+      required: [slug, name, count]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        count: { type: integer, minimum: 0 }
+    Brand:
+      type: object
+      additionalProperties: false
+      required: [name, count]
+      properties:
+        name: { type: string }
+        count: { type: integer, minimum: 0 }
+    Address:
+      type: object
+      additionalProperties: false
+      required: [street, city, province, postal]
+      properties:
+        street: { type: string, minLength: 1, examples: [100 Queen St W] }
+        city: { type: string, minLength: 1, examples: [Toronto] }
+        province:
+          type: string
+          description: Canadian province or territory code.
+          enum: [AB, BC, MB, NB, NL, NS, NT, NU, ON, PE, QC, SK, YT]
+        postal:
+          type: string
+          pattern: '^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$'
+          description: Canadian postal code; the server normalizes it to `A1A 1A1`.
+          examples: [M5H 2N2]
+        phone: { type: [string, "null"] }
+    CardSummary:
+      type: object
+      additionalProperties: false
+      required: [brand, last4, expMonth, expYear]
+      properties:
+        brand: { type: string, description: Card brand., examples: [VISA] }
+        last4: { type: string, pattern: '^\d{4}$' }
+        expMonth: { type: integer, minimum: 1, maximum: 12 }
+        expYear: { type: integer, description: Four-digit year., examples: [2028] }
+    CardInput:
+      type: object
+      additionalProperties: false
+      description: |
+        Write-only card details. The server sends them to the payment service in exchange for a token and stores only a `CardSummary` plus that token. The CVV is never stored.
+      required: [number, expMonth, expYear, cvv]
+      properties:
+        number: { type: string, pattern: '^\d{13,19}$', description: "13 to 19 digits, no spaces." }
+        expMonth: { type: integer, minimum: 1, maximum: 12 }
+        expYear: { type: integer, description: Four-digit year; must not be in the past., examples: [2028] }
+        cvv: { type: string, pattern: '^\d{3,4}$' }
+    Me:
+      type: object
+      additionalProperties: false
+      required: [id, email, firstName, lastName, role, shippingAddress, billingAddress, billingSameAsShipping, card]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        firstName: { type: string }
+        lastName: { type: string }
+        role: { type: string, enum: [CUSTOMER, ADMIN] }
+        shippingAddress: { oneOf: [{ $ref: "#/components/schemas/Address" }, { type: "null" }] }
+        billingAddress:
+          description: Null when `billingSameAsShipping` is true or none has been saved.
+          oneOf: [{ $ref: "#/components/schemas/Address" }, { type: "null" }]
+        billingSameAsShipping: { type: boolean }
+        card: { oneOf: [{ $ref: "#/components/schemas/CardSummary" }, { type: "null" }] }
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, firstName, lastName, shippingAddress, billingSameAsShipping]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        shippingAddress: { $ref: "#/components/schemas/Address" }
+        billingSameAsShipping: { type: boolean }
+        billingAddress:
+          description: Required when `billingSameAsShipping` is false; ignored otherwise.
+          oneOf: [{ $ref: "#/components/schemas/Address" }, { type: "null" }]
+        card:
+          description: Optional card to save. See `CardInput`.
+          oneOf: [{ $ref: "#/components/schemas/CardInput" }, { type: "null" }]
+        guestCartId:
+          description: Guest cart (from `X-Cart-Id`) to attach to the new account.
+          type: [string, "null"]
+          format: uuid
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+        guestCartId:
+          description: Guest cart to merge into the user's cart on login.
+          type: [string, "null"]
+          format: uuid
+    CartLine:
+      type: object
+      additionalProperties: false
+      required: [lineId, productId, name, imageUrl, unitPriceCents, qty, lineTotalCents, bundleGroupId, stockAvailable, available]
+      properties:
+        lineId: { type: integer, format: int64 }
+        productId: { type: integer, format: int64 }
+        name: { type: string }
+        imageUrl: { type: string }
+        unitPriceCents: { type: integer, minimum: 0 }
+        qty: { type: integer, minimum: 1 }
+        lineTotalCents: { type: integer, minimum: 0 }
+        bundleGroupId: { type: [string, "null"] }
+        stockAvailable: { type: integer, minimum: 0 }
+        available: { type: boolean, description: False when the product is inactive or out of stock. }
+    CartBundle:
+      type: object
+      additionalProperties: false
+      required: [bundleGroupId, discountCents]
+      properties:
+        bundleGroupId: { type: string }
+        discountCents: { type: integer, minimum: 0 }
+    Cart:
+      type: object
+      additionalProperties: false
+      required: [cartId, lines, bundles, subtotalCents, discountCents, taxEstimateCents, taxProvince, totalCents]
+      properties:
+        cartId: { type: string, format: uuid }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/CartLine" }
+        bundles:
+          type: array
+          items: { $ref: "#/components/schemas/CartBundle" }
+        subtotalCents: { type: integer, minimum: 0 }
+        discountCents: { type: integer, minimum: 0 }
+        taxEstimateCents: { type: integer, minimum: 0 }
+        taxProvince: { type: [string, "null"] }
+        totalCents: { type: integer, minimum: 0 }
+    CartAdjustment:
+      type: object
+      additionalProperties: false
+      required: [productId, name, issue, fromQty, toQty]
+      properties:
+        productId: { type: integer, format: int64 }
+        name: { type: string }
+        issue: { type: string, enum: [QTY_REDUCED, REMOVED_UNAVAILABLE, MERGED] }
+        fromQty: { type: integer, minimum: 0 }
+        toQty: { type: integer, minimum: 0 }
+    AuthResponse:
+      type: object
+      additionalProperties: false
+      required: [token, user, cart, adjustments]
+      properties:
+        token: { type: string, description: "JWT to send as `Authorization: Bearer <token>`." }
+        user: { $ref: "#/components/schemas/Me" }
+        cart: { $ref: "#/components/schemas/Cart" }
+        adjustments:
+          type: array
+          items: { $ref: "#/components/schemas/CartAdjustment" }
+    UpdateMeRequest:
+      type: object
+      additionalProperties: false
+      required: [firstName, lastName, shippingAddress, billingSameAsShipping]
+      properties:
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        shippingAddress: { $ref: "#/components/schemas/Address" }
+        billingSameAsShipping: { type: boolean }
+        billingAddress:
+          description: Required when `billingSameAsShipping` is false; ignored otherwise.
+          oneOf: [{ $ref: "#/components/schemas/Address" }, { type: "null" }]
+        card:
+          description: Omit or null to keep the existing card; provide to replace it.
+          oneOf: [{ $ref: "#/components/schemas/CardInput" }, { type: "null" }]
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { type: string, minLength: 8 }
+    OrderItem:
+      type: object
+      additionalProperties: false
+      description: A line of an order, snapshotted at purchase time.
+      required: [productId, skuSnapshot, nameSnapshot, unitPriceCents, qty, discountCents, bundleGroupId]
+      properties:
+        productId: { type: integer, format: int64 }
+        skuSnapshot: { type: string }
+        nameSnapshot: { type: string }
+        unitPriceCents: { type: integer, minimum: 0 }
+        qty: { type: integer, minimum: 1 }
+        discountCents: { type: integer, minimum: 0, description: Bundle discount allocated to this line. }
+        bundleGroupId: { type: [string, "null"] }
+    Order:
+      type: object
+      additionalProperties: false
+      required: [id, orderNumber, userId, status, createdAt, shippingAddress, billingAddress, cardBrand, cardLast4, transactionId, items, subtotalCents, discountCents, taxProvince, taxRateBps, taxCents, totalCents]
+      properties:
+        id: { type: integer, format: int64 }
+        orderNumber: { type: string, examples: [FGN-100042] }
+        userId: { type: integer, format: int64 }
+        status: { type: string, enum: [PLACED, SHIPPED, DELIVERED] }
+        createdAt: { type: string, format: date-time }
+        shippingAddress: { $ref: "#/components/schemas/Address" }
+        billingAddress: { $ref: "#/components/schemas/Address" }
+        cardBrand: { type: string }
+        cardLast4: { type: string, pattern: '^\d{4}$' }
+        transactionId: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderItem" }
+        subtotalCents: { type: integer, minimum: 0 }
+        discountCents: { type: integer, minimum: 0 }
+        taxProvince: { type: string, description: Province whose tax rate applied (shipping province). }
+        taxRateBps: { type: integer, minimum: 0, description: Tax rate in basis points (1300 = 13%). }
+        taxCents: { type: integer, minimum: 0 }
+        totalCents: { type: integer, minimum: 0 }
+    OrderSummary:
+      type: object
+      additionalProperties: false
+      required: [id, orderNumber, status, createdAt, itemCount, totalCents]
+      properties:
+        id: { type: integer, format: int64 }
+        orderNumber: { type: string }
+        status: { type: string, enum: [PLACED, SHIPPED, DELIVERED] }
+        createdAt: { type: string, format: date-time }
+        itemCount: { type: integer, minimum: 0, description: Total units across all lines. }
+        totalCents: { type: integer, minimum: 0 }
+    OrderSummaryPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderSummary" }
+        page: { type: integer, minimum: 0, description: 0-based page index. }
+        size: { type: integer, minimum: 1 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - INVALID_BUNDLE
+        - INVALID_CREDENTIALS
+        - UNAUTHENTICATED
+        - PAYMENT_DECLINED
+        - FORBIDDEN
+        - NOT_FOUND
+        - INSUFFICIENT_STOCK
+        - PRICE_CHANGED
+        - CART_EMPTY
+        - PRODUCT_UNAVAILABLE
+        - EMAIL_TAKEN
+        - SKU_TAKEN
+        - ALREADY_REVIEWED
+        - RATE_LIMITED
+        - PAYMENT_UNAVAILABLE
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [issue]
+      properties:
+        field: { type: string }
+        productId: { type: integer, format: int64 }
+        issue: { type: string }
+        requested: { type: integer }
+        available: { type: integer }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message, details]
+      properties:
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        message: { type: string }
+        details:
+          type: array
+          items: { $ref: "#/components/schemas/ErrorDetail" }
