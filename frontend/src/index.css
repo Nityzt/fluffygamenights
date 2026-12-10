@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+/* Board-game theme tokens. Tailwind v4 generates utilities (bg-cream, text-ink, ...) from these. */
+@theme {
+  --color-cream: #fbf6ec;
+  --color-cream-dark: #f2e9d6;
+  --color-paper: #fffdf8;
+  --color-ink: #2b2a33;
+  --color-ink-soft: #5b5966;
+  --color-line: #e6dcc6;
+  --color-teal-600: #0f766e;
+  --color-primary: #0f766e;
+  --color-primary-dark: #0b5a54;
+  --color-primary-soft: #d5ede9;
+  --color-accent: #e5483a;
+  --color-accent-dark: #c2362a;
+  --color-accent-soft: #fde2de;
+  --color-meeple: #f6c945;
+  --color-meeple-soft: #fdf1c4;
+  --color-success: #2f855a;
+  --color-success-soft: #d9f0e2;
+
+  --font-display: 'Fredoka', ui-rounded, 'Nunito', system-ui, sans-serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --radius-tile: 1rem;
+  --shadow-tile: 0 1px 0 rgb(43 42 51 / 0.04), 0 4px 14px -6px rgb(43 42 51 / 0.18);
+}
+
+@layer base {
+  html {
+    background: var(--color-cream);
+    color: var(--color-ink);
+  }
+  body {
+    font-family: var(--font-sans);
+    min-height: 100vh;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+  }
+  /* One consistent, visible keyboard focus ring. */
+  :focus-visible {
+    outline: 3px solid var(--color-meeple);
+    outline-offset: 2px;
+  }
+}
