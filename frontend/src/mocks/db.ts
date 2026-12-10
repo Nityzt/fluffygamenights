@@ -11,6 +11,7 @@ type Brand = components['schemas']['Brand']
 const products = fixtures as unknown as Product[]
 
 export const CATEGORY_NAMES: Record<string, string> = {
+  classics: 'Classics',
   strategy: 'Strategy',
   party: 'Party',
   family: 'Family',

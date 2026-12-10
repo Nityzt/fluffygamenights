@@ -7,9 +7,9 @@ const firstCardName = () =>
   within(screen.getAllByRole('article')[0]).getByRole('heading').textContent
 
 describe('CatalogPage', () => {
-  it('lists the 23 active games and an "All games" heading', async () => {
+  it('lists the 39 active games and an "All games" heading', async () => {
     renderWithProviders({ route: '/catalog' })
-    expect(await screen.findByText('23 games')).toBeInTheDocument()
+    expect(await screen.findByText('39 games')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'All games' })).toBeInTheDocument()
     expect(screen.getAllByRole('article')).toHaveLength(12) // first page
   })
@@ -17,7 +17,7 @@ describe('CatalogPage', () => {
   it('sorts by price low to high with the cheapest game first', async () => {
     const user = userEvent.setup()
     const { router } = renderWithProviders({ route: '/catalog' })
-    await screen.findByText('23 games')
+    await screen.findByText('39 games')
     await user.selectOptions(screen.getByLabelText('Sort by'), 'Price low→high')
     await waitFor(() => expect(firstCardName()).toBe('Uno'))
     expect(router.state.location.search).toContain('sort=price_asc')
@@ -26,7 +26,7 @@ describe('CatalogPage', () => {
   it('narrows results when a category is chosen', async () => {
     const user = userEvent.setup()
     renderWithProviders({ route: '/catalog' })
-    await screen.findByText('23 games')
+    await screen.findByText('39 games')
     const strategy = categories().find((c) => c.slug === 'strategy')!
     await user.click(await screen.findByRole('button', { name: /^Strategy/ }))
     expect(await screen.findByText(`${strategy.count} games`)).toBeInTheDocument()
@@ -41,12 +41,12 @@ describe('CatalogPage', () => {
       screen.getByRole('heading', { level: 1, name: 'Results for "zzzznothing"' }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(await screen.findByText('23 games')).toBeInTheDocument()
+    expect(await screen.findByText('39 games')).toBeInTheDocument()
   })
 
   it('falls back to the default sort for an invalid sort value', async () => {
     renderWithProviders({ route: '/catalog?sort=bogus' })
-    await screen.findByText('23 games')
+    await screen.findByText('39 games')
     expect(screen.getByLabelText('Sort by')).toHaveValue('name_asc')
   })
 
