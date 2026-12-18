@@ -1,5 +1,4 @@
-import { authHandlers } from './auth'
 import { cartHandlers } from './cart'
 import { catalogHandlers } from './catalog'
 
-export const handlers = [...catalogHandlers, ...cartHandlers, ...authHandlers]
+export const handlers = [...catalogHandlers, ...cartHandlers]

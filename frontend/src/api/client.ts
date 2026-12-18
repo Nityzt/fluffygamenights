@@ -62,7 +62,6 @@ export async function unwrap<T>(promise: Promise<FetchResult<T>>): Promise<T> {
       body.code ?? 'UNKNOWN',
       body.message ?? result.response.statusText,
       body.details ?? [],
-      body,
     )
   }
   return result.data as T
