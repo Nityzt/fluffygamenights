@@ -165,12 +165,14 @@ function CartLink() {
         <circle cx="9" cy="19.5" r="1.3" />
         <circle cx="17" cy="19.5" r="1.3" />
       </svg>
-      <span
-        aria-hidden
-        className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-white"
-      >
-        {count}
-      </span>
+      {count > 0 && (
+        <span
+          aria-hidden
+          className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-white"
+        >
+          {count}
+        </span>
+      )}
     </Link>
   )
 }

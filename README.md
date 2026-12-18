@@ -16,9 +16,10 @@ Then open http://localhost:8088. Order confirmation emails arrive in the Mailpit
 | Account | Sign in with |
 |---|---|
 | Demo customer (saved address and card) | `demo@fgn.local` / `password123` |
+| Two more customers | `alex@fgn.local`, `sam@fgn.local` / `password123` |
 | Administrator | `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env` |
 
-The first start seeds the database. To start again from an empty database: `docker compose down -v`.
+The first start seeds the database: the catalogue, these accounts and 8 past orders over the last month, so the purchase history, sales, dashboard and exports have data. To start again from an empty database: `docker compose down -v`.
 
 Frontend hot reload: with the stack running, `cd frontend && npm install && npm run dev`. Vite proxies `/api` to the stack on port 8088.
 
