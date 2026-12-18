@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router'
+import { createBrowserRouter } from 'react-router'
 import { CatalogPage } from '../features/catalog/pages/CatalogPage'
 import { HomePage } from '../features/catalog/pages/HomePage'
 import { ProductPage } from '../features/catalog/pages/ProductPage'
@@ -19,12 +19,13 @@ import { CheckoutPage } from '../features/cart/pages/CheckoutPage'
 import { ConfirmationPage } from '../features/cart/pages/ConfirmationPage'
 import { AppShell } from './AppShell'
 import { NotFoundPage } from './NotFoundPage'
+import { RouteErrorPage } from './RouteErrorPage'
 
-/** Route config for the browser router. */
-export const routes: RouteObject[] = [
+export const router = createBrowserRouter([
   {
     path: '/',
     element: <AppShell />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'catalog', element: <CatalogPage /> },
@@ -82,6 +83,4 @@ export const routes: RouteObject[] = [
       { path: '*', element: <NotFoundPage /> },
     ],
   },
-]
-
-export const router = createBrowserRouter(routes)
+])

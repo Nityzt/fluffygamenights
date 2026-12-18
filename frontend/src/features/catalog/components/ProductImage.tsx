@@ -1,7 +1,7 @@
 import type { ImgHTMLAttributes } from 'react'
 import { cx } from '../../../ui'
 
-export const PLACEHOLDER_SRC = '/img/placeholder.webp'
+const PLACEHOLDER_SRC = '/img/placeholder.webp'
 
 /** Product photo that falls back to the placeholder (once) if the file is missing. */
 export function ProductImage({

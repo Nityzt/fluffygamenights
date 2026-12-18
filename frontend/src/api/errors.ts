@@ -40,10 +40,7 @@ const MESSAGES: Record<string, string> = {
   PRODUCT_UNAVAILABLE: 'That game is no longer available.',
   EMAIL_TAKEN: 'An account with that email already exists.',
   SKU_TAKEN: 'That SKU is already used.',
-  ALREADY_REVIEWED: "You've already reviewed this game.",
-  RATE_LIMITED: 'Too many attempts. Try again in a minute.',
   PAYMENT_UNAVAILABLE: 'Payments are unavailable right now. Please try again.',
-  INVALID_BUNDLE: "That bundle isn't valid.",
   NETWORK: "We couldn't reach the server. Check your connection and try again.",
 }
 const DEFAULT_MESSAGE = 'Something went wrong. Please try again.'

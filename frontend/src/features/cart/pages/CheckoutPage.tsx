@@ -86,12 +86,10 @@ function formField(field: string): string | null {
 }
 
 function ChoiceRadio({
-  name,
   value,
   children,
   register,
 }: {
-  name: string
   value: string
   children: React.ReactNode
   register: ReturnType<ReturnType<typeof useForm<CheckoutFormValues>>['register']>
@@ -99,7 +97,7 @@ function ChoiceRadio({
   return (
     <label className="flex cursor-pointer items-start gap-2">
       <input type="radio" value={value} className="mt-1 size-4 accent-primary" {...register} />
-      <span data-name={name}>{children}</span>
+      <span>{children}</span>
     </label>
   )
 }
@@ -247,17 +245,22 @@ function CheckoutForm({ user, cart, onPlaced }: { user: Me; cart: Cart; onPlaced
         break
       }
       case 'VALIDATION_ERROR': {
-        let unmapped = false
+        const unmapped: string[] = []
         for (const d of error.details) {
           const field = d.field ? formField(d.field) : null
           if (field) setError(field as never, { type: 'server', message: d.issue })
-          else unmapped = true
+          else unmapped.push(d.issue)
         }
-        setProblem(
-          error.details.length === 0 || unmapped
-            ? { kind: 'message', text: messageForError(error) }
-            : { kind: 'message', text: 'Please check the highlighted fields.' },
-        )
+        // Issues with no matching form field (e.g. "no saved card") are spelled out in the banner.
+        setProblem({
+          kind: 'message',
+          text:
+            unmapped.length > 0
+              ? `We couldn't place the order: ${unmapped.join('; ')}.`
+              : error.details.length > 0
+                ? 'Please check the highlighted fields.'
+                : "We couldn't place the order. Please review the details and try again.",
+        })
         break
       }
       default:
@@ -317,14 +320,14 @@ function CheckoutForm({ user, cart, onPlaced }: { user: Me; cart: Cart; onPlaced
 
           <SectionCard title="Shipping">
             {user.shippingAddress && (
-              <ChoiceRadio name="shipping" value="saved" register={register('shippingChoice')}>
+              <ChoiceRadio value="saved" register={register('shippingChoice')}>
                 <span className="font-medium">Use my saved address</span>
                 <span className="mt-1 block text-sm text-ink-soft">
                   <AddressBlock address={user.shippingAddress} />
                 </span>
               </ChoiceRadio>
             )}
-            <ChoiceRadio name="shipping" value="new" register={register('shippingChoice')}>
+            <ChoiceRadio value="new" register={register('shippingChoice')}>
               <span className="font-medium">Use a different address this time</span>
             </ChoiceRadio>
             {shippingChoice === 'new' && (
@@ -333,18 +336,18 @@ function CheckoutForm({ user, cart, onPlaced }: { user: Me; cart: Cart; onPlaced
           </SectionCard>
 
           <SectionCard title="Billing">
-            <ChoiceRadio name="billing" value="same" register={register('billingChoice')}>
+            <ChoiceRadio value="same" register={register('billingChoice')}>
               <span className="font-medium">Same as shipping</span>
             </ChoiceRadio>
             {hasSavedBilling && user.billingAddress && (
-              <ChoiceRadio name="billing" value="saved" register={register('billingChoice')}>
+              <ChoiceRadio value="saved" register={register('billingChoice')}>
                 <span className="font-medium">Use my saved billing address</span>
                 <span className="mt-1 block text-sm text-ink-soft">
                   <AddressBlock address={user.billingAddress} />
                 </span>
               </ChoiceRadio>
             )}
-            <ChoiceRadio name="billing" value="new" register={register('billingChoice')}>
+            <ChoiceRadio value="new" register={register('billingChoice')}>
               <span className="font-medium">Use a different billing address</span>
             </ChoiceRadio>
             {billingChoice === 'new' && (
@@ -354,11 +357,11 @@ function CheckoutForm({ user, cart, onPlaced }: { user: Me; cart: Cart; onPlaced
 
           <SectionCard title="Payment" innerRef={paymentRef}>
             {user.card && (
-              <ChoiceRadio name="payment" value="saved" register={register('paymentChoice')}>
+              <ChoiceRadio value="saved" register={register('paymentChoice')}>
                 <span className="font-medium">{maskedCard(user.card)}</span>
               </ChoiceRadio>
             )}
-            <ChoiceRadio name="payment" value="new" register={register('paymentChoice')}>
+            <ChoiceRadio value="new" register={register('paymentChoice')}>
               <span className="font-medium">Use a different card this time</span>
             </ChoiceRadio>
             {paymentChoice === 'new' && <CardFields withHolder />}

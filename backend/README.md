@@ -1,14 +1,10 @@
 # Backend
 
-Spring Boot 3 (Java 21) and MySQL 8.4. Implements `contracts/openapi.yaml` plus the admin endpoints below.
+Spring Boot 3 (Java 21) and MySQL 8.4. Implements `contracts/openapi.yaml`, including the admin endpoints below.
 
-## Before the first build
+## First run
 
-The product seed is shared with the frontend. From the repository root:
-
-    cp contracts/fixtures/products.json backend/src/main/resources/seed/products.json
-
-Then run `docker compose up --build`. Flyway creates the tables, and an empty database gets the products, the
+The catalogue is `src/main/resources/seed/products.json`. Run `docker compose up --build`. Flyway creates the tables, and an empty database gets the products, the
 administrator from `.env`, and the demo customer `demo@fgn.local` / `password123`.
 To start again with an empty database: `docker compose down -v`.
 

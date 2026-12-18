@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Tabs, type TabItem } from '../../../ui'
-import { useCategories, type Product } from '../api'
+import { useCategoryName, type Product } from '../api'
 import { playersLabel } from '../format'
 
 /** Splits a rules summary into its sentences, one numbered step each. */
@@ -50,9 +50,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Details({ product }: { product: Product }) {
-  const categories = useCategories()
-  const category =
-    categories.data?.find((c) => c.slug === product.category)?.name ?? product.category
+  const category = useCategoryName(product.category)
   return (
     <dl>
       <Detail label="Publisher">{product.brand}</Detail>

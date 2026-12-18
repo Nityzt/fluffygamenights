@@ -74,7 +74,7 @@ export function OrderView({
                   {item.nameSnapshot}
                   {item.discountCents > 0 && (
                     <span className="block text-sm font-normal text-success">
-                      Bundle discount −{formatCents(item.discountCents)}
+                      Discount −{formatCents(item.discountCents)}
                     </span>
                   )}
                 </th>

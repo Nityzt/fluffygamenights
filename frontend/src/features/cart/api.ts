@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, CART_ID_KEY, TOKEN_KEY, unwrap } from '../../api/client'
 import { ApiError } from '../../api/errors'
 import type { components } from '../../api/schema'
@@ -27,7 +27,7 @@ const isSignedIn = () => localStorage.getItem(TOKEN_KEY) !== null
 export const cartQty = (cart: Cart | undefined) =>
   cart ? cart.lines.reduce((n, l) => n + l.qty, 0) : 0
 
-/** Signed-in: cart endpoints use the token. Guest: the X-Cart-Id header (see authHeaders). */
+/** Signed-in: cart endpoints use the token. Guest: the X-Cart-Id header (see api/client.ts). */
 async function fetchCart(): Promise<Cart> {
   if (!isSignedIn() && !localStorage.getItem(CART_ID_KEY)) return emptyCartView()
   try {
@@ -94,6 +94,38 @@ export const useRemoveLine = () =>
   useCartMutation((lineId: number) =>
     unwrap(api.DELETE('/cart/items/{lineId}', { params: { path: { lineId } } })),
   )
+
+/** How long the "Undo" on an add/remove toast stays available. */
+export const UNDO_MS = 6000
+
+const sameProductLine = (cart: Cart | undefined, productId: number) =>
+  cart?.lines.find((l) => l.productId === productId && l.bundleGroupId === null)
+
+/**
+ * Takes back `qty` units of a product that were just added: lowers the line's quantity,
+ * or removes the line when the add created it. Uses the cart as it is now, so changes
+ * made in between are kept.
+ */
+export async function undoAdd(queryClient: QueryClient, productId: number, qty: number) {
+  const line = sameProductLine(queryClient.getQueryData<Cart>(CART_KEY), productId)
+  if (!line) return
+  const lineId = line.lineId
+  const cart =
+    line.qty <= qty
+      ? await unwrap(api.DELETE('/cart/items/{lineId}', { params: { path: { lineId } } }))
+      : await unwrap(
+          api.PATCH('/cart/items/{lineId}', {
+            params: { path: { lineId } },
+            body: { qty: line.qty - qty },
+          }),
+        )
+  queryClient.setQueryData(CART_KEY, cart)
+}
+
+/** Puts back a line that was just removed (same product and quantity). */
+export async function undoRemove(queryClient: QueryClient, productId: number, qty: number) {
+  queryClient.setQueryData(CART_KEY, await addItem({ productId, qty }))
+}
 
 /** "Catan: quantity reduced to 3 (stock)" style text for a merge adjustment; null to stay silent. */
 export function adjustmentMessage(a: CartAdjustment): string | null {

@@ -25,6 +25,7 @@
 
   --radius-tile: 1rem;
   --shadow-tile: 0 1px 0 rgb(43 42 51 / 0.04), 0 4px 14px -6px rgb(43 42 51 / 0.18);
+  --shadow-lift: 0 2px 0 rgb(43 42 51 / 0.04), 0 14px 30px -12px rgb(43 42 51 / 0.32);
 }
 
 @layer base {

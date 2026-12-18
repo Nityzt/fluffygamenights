@@ -4,19 +4,18 @@ import { ApiError } from '../../../api/errors'
 import { NotFoundPage } from '../../../app/NotFoundPage'
 import { formatCents } from '../../../lib/money'
 import { useDocumentTitle } from '../../../lib/useDocumentTitle'
-import { Badge, Button, ErrorState, Skeleton } from '../../../ui'
+import { Badge, Button, buttonClasses, ErrorState, Skeleton } from '../../../ui'
 import { useAddToCart } from '../../cart/useAddToCart'
-import { useBestsellers, useCategories, useProduct, type Product } from '../api'
+import { useBestsellers, useCategoryName, useProduct, type Product } from '../api'
 import { productBadges } from '../badges'
+import { imageCredit } from '../imageCredits'
 import { playersLabel } from '../format'
 import { ProductImage } from '../components/ProductImage'
 import { ProductInfoTabs } from '../components/ProductInfoTabs'
 import { Stepper } from '../components/Stepper'
-import { BestAtNSlot, ReviewsSlot, WishlistHeartSlot } from '../slots'
 
 function Breadcrumb({ product }: { product: Product }) {
-  const categories = useCategories()
-  const categoryName = categories.data?.find((c) => c.slug === product.category)?.name
+  const categoryName = useCategoryName(product.category)
   return (
     <nav aria-label="Breadcrumb" className="mb-6 text-sm text-ink-soft">
       <ol className="flex flex-wrap items-center gap-2">
@@ -31,7 +30,7 @@ function Breadcrumb({ product }: { product: Product }) {
             to={`/catalog?category=${encodeURIComponent(product.category)}`}
             className="hover:underline"
           >
-            {categoryName ?? product.category}
+            {categoryName}
           </Link>
         </li>
         <li aria-hidden>›</li>
@@ -93,27 +92,50 @@ function PurchaseControls({ product }: { product: Product }) {
       >
         Add to cart
       </Button>
+      <Link to="/cart" className={buttonClasses('secondary', 'lg')}>
+        Go to cart
+      </Link>
     </div>
+  )
+}
+
+/** The box image, with its source credited underneath. */
+function ProductFigure({ product }: { product: Product }) {
+  const credit = imageCredit(product.sku)
+  return (
+    <figure className="self-start overflow-hidden rounded-2xl border border-line bg-paper shadow-tile">
+      <ProductImage src={product.imageUrl} alt={product.name} loading="eager" />
+      {credit && (
+        <figcaption className="border-t border-line px-4 py-2 text-xs text-ink-soft">
+          Image:{' '}
+          <a
+            href={credit.url}
+            target="_blank"
+            rel="noreferrer"
+            className="underline hover:text-primary"
+          >
+            {credit.source}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </figcaption>
+      )}
+    </figure>
   )
 }
 
 function ProductDetails({ product }: { product: Product }) {
   const bestsellers = useBestsellers(8)
   const badges = productBadges(product, new Set(bestsellers.data?.map((p) => p.id)))
+  const categoryName = useCategoryName(product.category)
   return (
     <>
       <Breadcrumb product={product} />
       <div className="grid gap-8 md:grid-cols-2">
-        <div className="overflow-hidden rounded-2xl border border-line bg-paper shadow-tile">
-          <ProductImage src={product.imageUrl} alt={product.name} loading="eager" />
-        </div>
+        <ProductFigure product={product} />
         <div className="space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="text-3xl font-bold sm:text-4xl">{product.name}</h1>
-            <WishlistHeartSlot product={product} />
-          </div>
+          <h1 className="text-3xl font-bold sm:text-4xl">{product.name}</h1>
           <p className="text-ink-soft">
-            by {product.brand} · {product.category}
+            by {product.brand} · {categoryName}
           </p>
           {product.mechanics.length > 0 && (
             <ul aria-label="Mechanics" className="flex flex-wrap gap-2">
@@ -141,12 +163,10 @@ function ProductDetails({ product }: { product: Product }) {
               <Complexity value={product.complexity} />
             </Fact>
           </dl>
-          <BestAtNSlot product={product} />
           <PurchaseControls product={product} />
           <ProductInfoTabs product={product} />
         </div>
       </div>
-      <ReviewsSlot product={product} />
     </>
   )
 }

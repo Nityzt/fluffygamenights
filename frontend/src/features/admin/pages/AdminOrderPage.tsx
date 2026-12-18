@@ -19,16 +19,21 @@ function CustomerCard({ userId }: { userId: number }) {
             </span>{' '}
             <span className="text-ink-soft">{customer.data.email}</span>
           </p>
+        ) : customer.isError ? (
+          // e.g. the order was placed by an administrator account, which isn't a customer.
+          <p className="text-ink-soft">Account #{userId} isn't a customer account.</p>
         ) : (
           <Skeleton className="mt-1 h-5 w-56" />
         )}
       </div>
-      <Link
-        to={`/admin/customers/${userId}`}
-        className="font-semibold text-primary hover:underline"
-      >
-        View account
-      </Link>
+      {!customer.isError && (
+        <Link
+          to={`/admin/customers/${userId}`}
+          className="font-semibold text-primary hover:underline"
+        >
+          View account
+        </Link>
+      )}
     </Card>
   )
 }

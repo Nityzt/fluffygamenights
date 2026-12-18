@@ -18,6 +18,12 @@ const FOCUSABLE =
  */
 export function Drawer({ open, onClose, title, children, side = 'left' }: DrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  // Parents pass a new onClose on every render; reading it through a ref keeps the effect
+  // (and the focus move it makes) tied to opening and closing only.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
 
   useEffect(() => {
     if (!open) return
@@ -27,7 +33,7 @@ export function Drawer({ open, onClose, title, children, side = 'left' }: Drawer
 
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        onClose()
+        onCloseRef.current()
         return
       }
       if (e.key !== 'Tab' || !panel) return
@@ -48,7 +54,7 @@ export function Drawer({ open, onClose, title, children, side = 'left' }: Drawer
       document.removeEventListener('keydown', onKeyDown)
       previous?.focus()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return (

@@ -1,10 +1,10 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatCents } from '../../../lib/money'
 import { useDocumentTitle } from '../../../lib/useDocumentTitle'
 import { buttonClasses, Card, cx, EmptyState, ErrorState, Input, Skeleton } from '../../../ui'
-import { useCategories } from '../../catalog/api'
+import { categoriesQuery } from '../../catalog/api'
 import { fetchAllProducts, fetchAllSales, fetchOrdersById } from '../api'
 import { RankedBars, RevenueByDay } from '../components/Charts'
 import { addDays, summarize, today } from '../report'
@@ -16,15 +16,18 @@ const PRESETS = [7, 30, 90] as const
  * order's line items (the backend has no analytics endpoint).
  */
 function useSalesSummary(from: string, to: string) {
-  const categories = useCategories()
+  const queryClient = useQueryClient()
   return useQuery({
     queryKey: ['admin', 'summary', { from, to }],
-    enabled: categories.isSuccess,
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const [sales, products] = await Promise.all([fetchAllSales({ from, to }), fetchAllProducts()])
+      const [sales, products, categories] = await Promise.all([
+        fetchAllSales({ from, to }),
+        fetchAllProducts(),
+        queryClient.ensureQueryData(categoriesQuery),
+      ])
       const orders = await fetchOrdersById(sales.map((s) => s.id))
-      const names = new Map(categories.data?.map((c) => [c.slug, c.name]))
+      const names = new Map(categories.map((c) => [c.slug, c.name]))
       return summarize(orders, products, (slug) => names.get(slug) ?? slug, from, to)
     },
   })

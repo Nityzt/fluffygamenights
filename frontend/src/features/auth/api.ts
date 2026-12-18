@@ -1,18 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '../../api/client'
 import type { components } from '../../api/schema'
+import { CART_KEY } from '../cart/api'
 
 export type Me = components['schemas']['Me']
 export type Address = components['schemas']['Address']
-export type CardSummary = components['schemas']['CardSummary']
 export type AuthResponse = components['schemas']['AuthResponse']
 export type LoginRequest = components['schemas']['LoginRequest']
 export type RegisterRequest = components['schemas']['RegisterRequest']
 export type UpdateMeRequest = components['schemas']['UpdateMeRequest']
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest']
 export type Order = components['schemas']['Order']
-export type OrderSummary = components['schemas']['OrderSummary']
-export type OrderSummaryPage = components['schemas']['OrderSummaryPage']
 
 /**
  * Everything user-scoped lives under the 'me' key prefix so sign-out (and a 401)
@@ -28,7 +26,11 @@ export function useUpdateMe() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: UpdateMeRequest) => unwrap(api.PUT('/me', { body })),
-    onSuccess: (me) => queryClient.setQueryData(ME_KEY, me),
+    onSuccess: (me) => {
+      queryClient.setQueryData(ME_KEY, me)
+      // The cart's tax estimate depends on the saved province.
+      void queryClient.invalidateQueries({ queryKey: CART_KEY })
+    },
   })
 }
 

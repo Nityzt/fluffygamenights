@@ -1,12 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { Skeleton, ErrorState } from '../../../ui'
+import { ME_KEY } from '../api'
 import { useAuth } from '../useAuth'
 
 /** Redirects signed-out visitors to /login?next=<current path>. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading, error } = useAuth()
   const location = useLocation()
+  const queryClient = useQueryClient()
 
   if (isAuthenticated) return children
   if (isLoading) {
@@ -17,7 +20,14 @@ export function RequireAuth({ children }: { children: ReactNode }) {
       </div>
     )
   }
-  if (error) return <ErrorState error={error} />
+  if (error) {
+    return (
+      <ErrorState
+        error={error}
+        onRetry={() => void queryClient.refetchQueries({ queryKey: ME_KEY, exact: true })}
+      />
+    )
+  }
 
   const next = encodeURIComponent(location.pathname + location.search)
   return <Navigate to={`/login?next=${next}`} replace />

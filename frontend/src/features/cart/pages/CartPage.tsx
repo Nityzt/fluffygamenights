@@ -1,11 +1,19 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { ApiError, messageForError } from '../../../api/errors'
-import { formatCents } from '../../../lib/money'
 import { useDocumentTitle } from '../../../lib/useDocumentTitle'
 import { Button, buttonClasses, Card, EmptyState, ErrorState, Skeleton } from '../../../ui'
-import { useCart, useRemoveLine, useUpdateLine, type Cart, type CartLine } from '../api'
+import {
+  undoRemove,
+  UNDO_MS,
+  useCart,
+  useRemoveLine,
+  useUpdateLine,
+  type Cart,
+  type CartLine,
+} from '../api'
 import { CartLineRow } from '../components/CartLineRow'
 import { CartTotals } from '../components/CartTotals'
 import { lastCatalogUrl } from '../lastCatalog'
@@ -13,20 +21,6 @@ import { lastCatalogUrl } from '../lastCatalog'
 /** Units of one product across all of the cart's lines. */
 const qtyOfProduct = (cart: Cart, productId: number) =>
   cart.lines.filter((l) => l.productId === productId).reduce((n, l) => n + l.qty, 0)
-
-type Section = { bundleGroupId: string | null; lines: CartLine[] }
-
-/** Consecutive grouping: lines sharing a bundleGroupId form one section, others stand alone. */
-function sections(cart: Cart): Section[] {
-  const out: Section[] = []
-  for (const line of cart.lines) {
-    const existing =
-      line.bundleGroupId !== null && out.find((s) => s.bundleGroupId === line.bundleGroupId)
-    if (existing) existing.lines.push(line)
-    else out.push({ bundleGroupId: line.bundleGroupId, lines: [line] })
-  }
-  return out
-}
 
 function CartLoading() {
   return (
@@ -42,6 +36,7 @@ function CartContents({ cart }: { cart: Cart }) {
   const navigate = useNavigate()
   const update = useUpdateLine()
   const remove = useRemoveLine()
+  const queryClient = useQueryClient()
   // Server-reported stock problems per line (cleared when that line next succeeds).
   const [lineErrors, setLineErrors] = useState<Record<number, string>>({})
   const clearError = (lineId: number) =>
@@ -68,7 +63,20 @@ function CartContents({ cart }: { cart: Cart }) {
 
   function removeLine(line: CartLine) {
     remove.mutate(line.lineId, {
-      onSuccess: () => clearError(line.lineId),
+      onSuccess: () => {
+        clearError(line.lineId)
+        toast.success(`Removed ${line.name} from cart`, {
+          duration: UNDO_MS,
+          action: {
+            label: 'Undo',
+            onClick: () =>
+              undoRemove(queryClient, line.productId, line.qty).then(
+                () => toast(`Put ${line.qty} × ${line.name} back in your cart`),
+                (error) => toast.error(messageForError(error)),
+              ),
+          },
+        })
+      },
       onError: (error) => toast.error(messageForError(error)),
     })
   }
@@ -90,9 +98,6 @@ function CartContents({ cart }: { cart: Cart }) {
     (update.isPending && update.variables?.lineId === line.lineId) ||
     (remove.isPending && remove.variables === line.lineId)
 
-  const discountFor = (groupId: string) =>
-    cart.bundles.find((b) => b.bundleGroupId === groupId)?.discountCents
-
   const renderLine = (line: CartLine) => (
     <CartLineRow
       key={line.lineId}
@@ -108,29 +113,7 @@ function CartContents({ cart }: { cart: Cart }) {
     <div className="grid gap-8 lg:grid-cols-[1fr_22rem]">
       <section aria-label="Cart items">
         <ul className="divide-y divide-line rounded-2xl border border-line bg-paper px-4 shadow-tile">
-          {sections(cart).map((section) =>
-            section.bundleGroupId === null ? (
-              renderLine(section.lines[0])
-            ) : (
-              <li key={section.bundleGroupId} className="py-2">
-                <div
-                  role="group"
-                  aria-label="Bundle"
-                  className="rounded-xl border border-meeple bg-meeple-soft/40 px-3"
-                >
-                  <div className="flex items-center justify-between pt-3 text-sm font-semibold">
-                    <span>Bundle</span>
-                    {discountFor(section.bundleGroupId) ? (
-                      <span className="text-success">
-                        Bundle −{formatCents(discountFor(section.bundleGroupId) ?? 0)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <ul className="divide-y divide-line">{section.lines.map(renderLine)}</ul>
-                </div>
-              </li>
-            ),
-          )}
+          {cart.lines.map(renderLine)}
         </ul>
       </section>
 

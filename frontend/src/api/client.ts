@@ -5,8 +5,8 @@ import type { paths } from './schema'
 export const TOKEN_KEY = 'fgn.token'
 export const CART_ID_KEY = 'fgn.cartId'
 
-/** JWT and guest-cart id headers (when present); shared by the client and plain fetch calls. */
-export function authHeaders(): Record<string, string> {
+/** JWT and guest-cart id headers (when present). */
+function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {}
   const token = localStorage.getItem(TOKEN_KEY)
   const cartId = localStorage.getItem(CART_ID_KEY)
@@ -23,13 +23,8 @@ const authMiddleware: Middleware = {
   },
 }
 
-/** Absolute API URL on the same origin as the SPA (nginx proxies /api to the backend). */
-export const apiUrl = (path = '') => `${globalThis.location?.origin ?? ''}/api${path}`
-
-export const api = createClient<paths>({
-  baseUrl: apiUrl(),
-  fetch: (request) => globalThis.fetch(request),
-})
+/** Same origin as the SPA: nginx (or the Vite dev proxy) forwards /api to the backend. */
+export const api = createClient<paths>({ baseUrl: '/api' })
 api.use(authMiddleware)
 
 interface FetchResult<T> {

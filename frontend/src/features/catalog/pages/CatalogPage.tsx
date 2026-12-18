@@ -41,11 +41,6 @@ export function CatalogPage() {
     />
   )
 
-  function changePage(page: number) {
-    setPage(page)
-    window.scrollTo({ top: 0 })
-  }
-
   let content
   if (products.isError) {
     content = <ErrorState error={products.error} onRetry={() => products.refetch()} />
@@ -69,7 +64,7 @@ export function CatalogPage() {
           <Pagination
             page={products.data.page}
             totalPages={products.data.totalPages}
-            onPageChange={changePage}
+            onPageChange={setPage}
           />
         </div>
       </>

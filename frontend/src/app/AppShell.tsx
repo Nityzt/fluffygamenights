@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
+import {
+  Link,
+  NavLink,
+  Outlet,
+  ScrollRestoration,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '../features/auth/AuthContext'
 import { useAuth } from '../features/auth/useAuth'
@@ -194,6 +202,8 @@ function Shell() {
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <Outlet />
       </main>
+      {/* New pages open at the top; Back/Forward return to where the visitor was. */}
+      <ScrollRestoration />
       <footer className="border-t border-line py-6 text-center text-sm text-ink-soft">
         Private course project — EECS 4413
       </footer>

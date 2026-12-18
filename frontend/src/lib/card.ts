@@ -15,20 +15,6 @@ export function luhnValid(digits: string): boolean {
   return sum % 10 === 0
 }
 
-/** Brand from the leading digit (4 Visa, 5 Mastercard, 3 Amex); null when unsupported. */
-export function detectCardBrand(number: string): 'VISA' | 'MASTERCARD' | 'AMEX' | null {
-  switch (number[0]) {
-    case '4':
-      return 'VISA'
-    case '5':
-      return 'MASTERCARD'
-    case '3':
-      return 'AMEX'
-    default:
-      return null
-  }
-}
-
 const BRAND_LABELS: Record<string, string> = {
   VISA: 'Visa',
   MASTERCARD: 'Mastercard',

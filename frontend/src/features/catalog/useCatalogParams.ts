@@ -10,13 +10,13 @@ export const SORT_OPTIONS: Array<{ value: SortKey; label: string }> = [
   { value: 'price_asc', label: 'Price low→high' },
   { value: 'price_desc', label: 'Price high→low' },
 ]
-export const DEFAULT_SORT: SortKey = 'name_asc'
+const DEFAULT_SORT: SortKey = 'name_asc'
 
 export function parseSort(value: string | null): SortKey {
   return SORT_OPTIONS.find((o) => o.value === value)?.value ?? DEFAULT_SORT
 }
 
-export interface CatalogParams {
+interface CatalogParams {
   q: string
   category: string
   brand: string

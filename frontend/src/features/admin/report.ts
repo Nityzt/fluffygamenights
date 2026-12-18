@@ -8,7 +8,7 @@ import type { Sale } from './api'
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' })
 
 /** The store-local day of an ISO timestamp. */
-export const torontoDay = (iso: string | Date) => dayFormat.format(new Date(iso))
+const torontoDay = (iso: string | Date) => dayFormat.format(new Date(iso))
 
 /** Today in the store's time zone. */
 export const today = () => torontoDay(new Date())
@@ -21,7 +21,7 @@ export function addDays(day: string, n: number): string {
 }
 
 /** Every day from `from` to `to`, both inclusive. */
-export function daysBetween(from: string, to: string): string[] {
+function daysBetween(from: string, to: string): string[] {
   const days: string[] = []
   for (let d = from; d <= to && days.length < 1000; d = addDays(d, 1)) days.push(d)
   return days
@@ -44,7 +44,7 @@ export interface SalesSummary {
   byCategory: Bucket[]
 }
 
-/** Revenue of one order line: price times quantity, less its share of any bundle discount; before tax. */
+/** Revenue of one order line: price times quantity, less any line discount; before tax. */
 const lineRevenue = (item: Order['items'][number]) =>
   item.unitPriceCents * item.qty - item.discountCents
 
@@ -134,11 +134,15 @@ function download(blob: Blob, filename: string) {
   a.href = url
   a.download = filename
   a.click()
-  URL.revokeObjectURL(url)
+  // Revoking straight away can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const csvCell = (value: string) =>
-  /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
+/** Quotes a CSV cell; a leading = + - @ is escaped so spreadsheets don't run names as formulas. */
+const csvCell = (raw: string) => {
+  const value = /^[=+\-@]/.test(raw) ? `'${raw}` : raw
+  return /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
+}
 
 export function downloadSalesCsv(sales: Sale[], filename: string) {
   const rows = [

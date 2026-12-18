@@ -442,7 +442,7 @@
     "name": "Love Letter",
     "description": "Hold one card, draw one, and play one for its effect. Eliminate rivals or finish with the highest card. Win several rounds to claim her favour.",
     "category": "card-games",
-    "brand": "AEG",
+    "brand": "Z-Man Games",
     "mechanics": [
       "Deduction",
       "Hand Management"
@@ -724,7 +724,7 @@
     "name": "Uno",
     "description": "Play a card matching the top card's colour or number, or use action cards to skip and reverse. Call out when you have one card left. First to empty their hand wins.",
     "category": "card-games",
-    "brand": "Mattel",
+    "brand": "Mattel Games",
     "mechanics": [
       "Hand Management",
       "Take That"
@@ -1100,7 +1100,7 @@
     "name": "Cascadia",
     "description": "Draft tiles and wildlife tokens to shape a growing landscape, matching habitats and animals to score. Create the best ecosystem.",
     "category": "family",
-    "brand": "Alderac Entertainment Group",
+    "brand": "AEG",
     "mechanics": [
       "Tile Drafting",
       "Pattern Building",

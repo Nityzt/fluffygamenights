@@ -3,9 +3,6 @@ import { api, unwrap } from '../../api/client'
 import type { components, operations } from '../../api/schema'
 
 export type Product = components['schemas']['Product']
-export type ProductPage = components['schemas']['ProductPage']
-export type Category = components['schemas']['Category']
-export type Brand = components['schemas']['Brand']
 export type ProductListParams = NonNullable<operations['listProducts']['parameters']['query']>
 
 export function useProducts(params: ProductListParams) {
@@ -32,11 +29,19 @@ export function useBestsellers(limit = 8) {
   })
 }
 
+export const categoriesQuery = {
+  queryKey: ['categories'],
+  queryFn: () => unwrap(api.GET('/categories')),
+}
+
 export function useCategories() {
-  return useQuery({
-    queryKey: ['categories'],
-    queryFn: () => unwrap(api.GET('/categories')),
-  })
+  return useQuery(categoriesQuery)
+}
+
+/** A category's display name ("Card Games") from its slug ("card-games"); the slug until loaded. */
+export function useCategoryName(slug: string) {
+  const categories = useCategories()
+  return categories.data?.find((c) => c.slug === slug)?.name ?? slug
 }
 
 export function useBrands() {

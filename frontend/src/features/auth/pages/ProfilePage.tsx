@@ -1,13 +1,13 @@
 import { useSearchParams } from 'react-router'
 import { useDocumentTitle } from '../../../lib/useDocumentTitle'
-import { EmptyState, Tabs, type TabItem } from '../../../ui'
+import { Tabs, type TabItem } from '../../../ui'
 import { useUpdateMe } from '../api'
 import { useAuth } from '../useAuth'
 import { DetailsTab } from '../components/DetailsTab'
 import { OrdersTab } from '../components/OrdersTab'
 import { PasswordTab } from '../components/PasswordTab'
 
-const TAB_IDS = ['details', 'password', 'orders', 'wishlist'] as const
+const TAB_IDS = ['details', 'password', 'orders'] as const
 
 export function ProfilePage() {
   useDocumentTitle('My account')
@@ -27,11 +27,6 @@ export function ProfilePage() {
     },
     { id: 'password', label: 'Password', panel: <PasswordTab /> },
     { id: 'orders', label: 'Orders', panel: <OrdersTab /> },
-    {
-      id: 'wishlist',
-      label: 'Wishlist',
-      panel: <EmptyState title="Wishlist" body="Coming soon" />,
-    },
   ]
 
   return (

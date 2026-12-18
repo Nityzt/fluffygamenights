@@ -34,10 +34,10 @@ export const PROVINCE_NAMES: Record<Province, string> = {
   YT: 'Yukon',
 }
 
-export const POSTAL_RE = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
+const POSTAL_RE = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
 
 /** "m5h-2n2" -> "M5H 2N2" */
-export function normalizePostal(postal: string): string {
+function normalizePostal(postal: string): string {
   const c = postal.replace(/[\s-]/g, '').toUpperCase()
   return `${c.slice(0, 3)} ${c.slice(3)}`
 }
@@ -46,14 +46,14 @@ const required = (label: string) => z.string().trim().min(1, `${label} is requir
 
 // ---------------------------------------------------------------- email / login
 
-export const emailSchema = z.email('Enter a valid email address')
+const emailSchema = z.email('Enter a valid email address')
 
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Password is required'),
 })
 
-export const passwordSchema = z.string().min(8, 'Password must be at least 8 characters')
+const passwordSchema = z.string().min(8, 'Password must be at least 8 characters')
 
 // ---------------------------------------------------------------- address
 
@@ -131,7 +131,7 @@ const rawCard = z.object({
  * Card section where leaving every field blank means "no card" (null);
  * a partly filled card is validated in full.
  */
-export const optionalCardSchema = rawCard.transform((raw, ctx) => {
+const optionalCardSchema = rawCard.transform((raw, ctx) => {
   if (Object.values(raw).every((v) => v.trim() === '')) return null
   const result = cardSchema.safeParse(raw)
   if (result.success) return result.data

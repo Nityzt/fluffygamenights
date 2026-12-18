@@ -1,1 +1,1 @@
-`products.json` goes here: a copy of `contracts/fixtures/products.json`, loaded when the database is empty.
+`products.json` is the store's catalogue (40 games). It is loaded when the database is empty; after editing it, run `docker compose down -v` so the database is seeded again. Images are in `frontend/public/img/<sku>.webp`.

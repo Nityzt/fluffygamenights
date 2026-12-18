@@ -5,8 +5,6 @@ import type { Order, UpdateMeRequest } from '../auth/api'
 import type { Product } from '../catalog/api'
 
 export type Sale = components['schemas']['Sale']
-export type Customer = components['schemas']['Me']
-export type InventoryEvent = components['schemas']['InventoryEvent']
 export type NewProductRequest = components['schemas']['NewProductRequest']
 export type SalesFilter = Omit<
   NonNullable<operations['adminListSales']['parameters']['query']>,
@@ -45,7 +43,7 @@ export const fetchAllSales = (filter: SalesFilter) =>
     unwrap(api.GET('/admin/orders', { params: { query: { ...filter, page, size: MAX_PAGE } } })),
   )
 
-export const fetchAdminOrder = (id: number) =>
+const fetchAdminOrder = (id: number) =>
   unwrap(api.GET('/admin/orders/{id}', { params: { path: { id } } }))
 
 export function useAdminOrder(id: number) {

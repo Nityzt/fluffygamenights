@@ -134,9 +134,13 @@ function ProductsPanel({ onShowHistory }: { onShowHistory: (productId: number) =
               {products.data.items.map((p) => (
                 <tr key={p.id} className="hover:bg-cream">
                   <Td>
-                    <Link to={`/products/${p.id}`} className="font-semibold hover:underline">
-                      {p.name}
-                    </Link>
+                    {p.active ? (
+                      <Link to={`/products/${p.id}`} className="font-semibold hover:underline">
+                        {p.name}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold">{p.name}</span>
+                    )}
                     <span className="block text-ink-soft">
                       {p.sku}
                       {!p.active && ' · inactive'}
@@ -157,6 +161,7 @@ function ProductsPanel({ onShowHistory }: { onShowHistory: (productId: number) =
                     <button
                       type="button"
                       onClick={() => onShowHistory(p.id)}
+                      aria-label={`Inventory history for ${p.name}`}
                       className="whitespace-nowrap font-semibold text-primary hover:underline"
                     >
                       History
