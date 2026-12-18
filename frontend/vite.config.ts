@@ -1,4 +1,3 @@
-/// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -6,14 +5,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Allow importing ../contracts/fixtures from the repo root (used by MSW mocks).
-    fs: { allow: ['..'] },
-    proxy: { '/api': 'http://localhost:8080' },
-  },
-  test: {
-    environment: 'jsdom',
-    setupFiles: 'src/test/setup.ts',
-    globals: true,
-    css: false,
+    // `npm run dev` talks to the running compose stack through its nginx (the backend port is not published).
+    proxy: { '/api': 'http://localhost:8088' },
   },
 })

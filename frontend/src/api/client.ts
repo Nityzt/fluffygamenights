@@ -23,16 +23,11 @@ const authMiddleware: Middleware = {
   },
 }
 
-/**
- * Absolute API URL. Same-origin in the browser; an absolute URL is needed so
- * Node's fetch (used under jsdom in tests) can resolve it.
- */
+/** Absolute API URL on the same origin as the SPA (nginx proxies /api to the backend). */
 export const apiUrl = (path = '') => `${globalThis.location?.origin ?? ''}/api${path}`
 
 export const api = createClient<paths>({
   baseUrl: apiUrl(),
-  // Resolve fetch per call: openapi-fetch otherwise captures it at import time, before
-  // MSW patches globalThis.fetch in tests.
   fetch: (request) => globalThis.fetch(request),
 })
 api.use(authMiddleware)

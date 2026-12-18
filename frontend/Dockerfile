@@ -1,12 +1,10 @@
-# Build context is the repo root (see docker-compose.yml): the app imports the
-# shared fixtures in /contracts, so both folders are copied in.
+# Build context is the repo root (see docker-compose.yml); only frontend/ is copied in.
 
-# Build stage: compile the Vite app (mocks are never enabled in the image)
+# Build stage: compile the Vite app
 FROM node:24-alpine AS build
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-COPY contracts /app/contracts
 COPY frontend/ ./
 RUN npm run build
 

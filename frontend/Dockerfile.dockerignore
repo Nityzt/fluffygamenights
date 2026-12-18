@@ -1,10 +1,8 @@
-# Applies to frontend/Dockerfile (context = repo root). Only frontend/ and contracts/ are needed.
+# Applies to frontend/Dockerfile (context = repo root). Only frontend/ is needed.
 *
 !frontend
-!contracts
 **/node_modules
 **/dist
 **/coverage
 **/.vite
 **/.env*
-!frontend/.env.mocks
