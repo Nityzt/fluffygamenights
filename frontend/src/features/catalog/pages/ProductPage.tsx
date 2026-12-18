@@ -10,6 +10,7 @@ import { useBestsellers, useCategories, useProduct, type Product } from '../api'
 import { productBadges } from '../badges'
 import { playersLabel } from '../format'
 import { ProductImage } from '../components/ProductImage'
+import { ProductInfoTabs } from '../components/ProductInfoTabs'
 import { Stepper } from '../components/Stepper'
 import { BestAtNSlot, ReviewsSlot, WishlistHeartSlot } from '../slots'
 
@@ -142,13 +143,7 @@ function ProductDetails({ product }: { product: Product }) {
           </dl>
           <BestAtNSlot product={product} />
           <PurchaseControls product={product} />
-          <p className="leading-relaxed">{product.description}</p>
-          {product.rulesSummary && (
-            <details className="rounded-2xl border border-line bg-paper px-5 py-3">
-              <summary className="cursor-pointer font-semibold">Rules preview</summary>
-              <p className="mt-2 leading-relaxed text-ink-soft">{product.rulesSummary}</p>
-            </details>
-          )}
+          <ProductInfoTabs product={product} />
         </div>
       </div>
       <ReviewsSlot product={product} />

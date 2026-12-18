@@ -2,6 +2,12 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { CatalogPage } from '../features/catalog/pages/CatalogPage'
 import { HomePage } from '../features/catalog/pages/HomePage'
 import { ProductPage } from '../features/catalog/pages/ProductPage'
+import { AdminLayout } from '../features/admin/AdminLayout'
+import { AdminOrderPage } from '../features/admin/pages/AdminOrderPage'
+import { CustomerPage } from '../features/admin/pages/CustomerPage'
+import { CustomersPage } from '../features/admin/pages/CustomersPage'
+import { InventoryPage } from '../features/admin/pages/InventoryPage'
+import { SalesPage } from '../features/admin/pages/SalesPage'
 import { RequireAdmin } from '../features/auth/components/RequireAdmin'
 import { RequireAuth } from '../features/auth/components/RequireAuth'
 import { LoginPage } from '../features/auth/pages/LoginPage'
@@ -12,10 +18,9 @@ import { CartPage } from '../features/cart/pages/CartPage'
 import { CheckoutPage } from '../features/cart/pages/CheckoutPage'
 import { ConfirmationPage } from '../features/cart/pages/ConfirmationPage'
 import { AppShell } from './AppShell'
-import { ComingSoon } from './ComingSoon'
 import { NotFoundPage } from './NotFoundPage'
 
-/** Route config, shared by the browser router and the memory router used in tests. */
+/** Route config for the browser router. */
 export const routes: RouteObject[] = [
   {
     path: '/',
@@ -56,9 +61,23 @@ export const routes: RouteObject[] = [
         path: 'admin',
         element: (
           <RequireAdmin>
-            <ComingSoon title="Admin" />
+            <AdminLayout />
           </RequireAdmin>
         ),
+        children: [
+          {
+            index: true,
+            // The charts library is large, so the dashboard loads on demand.
+            lazy: async () => ({
+              Component: (await import('../features/admin/pages/DashboardPage')).DashboardPage,
+            }),
+          },
+          { path: 'sales', element: <SalesPage /> },
+          { path: 'orders/:id', element: <AdminOrderPage /> },
+          { path: 'customers', element: <CustomersPage /> },
+          { path: 'customers/:id', element: <CustomerPage /> },
+          { path: 'inventory', element: <InventoryPage /> },
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

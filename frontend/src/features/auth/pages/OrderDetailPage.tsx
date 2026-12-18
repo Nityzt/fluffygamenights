@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../../api/errors'
 import { NotFoundPage } from '../../../app/NotFoundPage'
@@ -19,13 +20,23 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   )
 }
 
-function OrderView({ order }: { order: Order }) {
+/** One order: items, totals, addresses, payment. Shared with the admin order page. */
+export function OrderView({
+  order,
+  back = { to: '/account?tab=orders', label: 'Back to orders' },
+  children,
+}: {
+  order: Order
+  back?: { to: string; label: string }
+  /** Extra cards under the header, e.g. the customer for an admin. */
+  children?: ReactNode
+}) {
   const taxPct = (order.taxRateBps / 100).toFixed(order.taxRateBps % 100 === 0 ? 0 : 2)
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <nav aria-label="Breadcrumb" className="text-sm text-ink-soft">
-        <Link to="/account?tab=orders" className="hover:underline">
-          ← Back to orders
+        <Link to={back.to} className="hover:underline">
+          ← {back.label}
         </Link>
       </nav>
       <header className="flex flex-wrap items-center gap-3">
@@ -35,6 +46,7 @@ function OrderView({ order }: { order: Order }) {
       <p className="text-ink-soft">
         Placed on <time dateTime={order.createdAt}>{formatDate(order.createdAt)}</time>
       </p>
+      {children}
 
       <Card className="overflow-x-auto">
         <table className="w-full text-left">

@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router'
 import { useDocumentTitle } from '../../../lib/useDocumentTitle'
 import { EmptyState, Tabs, type TabItem } from '../../../ui'
+import { useUpdateMe } from '../api'
 import { useAuth } from '../useAuth'
 import { DetailsTab } from '../components/DetailsTab'
 import { OrdersTab } from '../components/OrdersTab'
@@ -11,6 +12,7 @@ const TAB_IDS = ['details', 'password', 'orders', 'wishlist'] as const
 export function ProfilePage() {
   useDocumentTitle('My account')
   const { user } = useAuth()
+  const updateMe = useUpdateMe()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') ?? 'details'
 
@@ -18,7 +20,11 @@ export function ProfilePage() {
   if (!user) return null
 
   const tabs: TabItem[] = [
-    { id: 'details', label: 'Details', panel: <DetailsTab me={user} /> },
+    {
+      id: 'details',
+      label: 'Details',
+      panel: <DetailsTab me={user} save={updateMe.mutateAsync} />,
+    },
     { id: 'password', label: 'Password', panel: <PasswordTab /> },
     { id: 'orders', label: 'Orders', panel: <OrdersTab /> },
     {

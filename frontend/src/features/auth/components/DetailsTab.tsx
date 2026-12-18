@@ -4,7 +4,7 @@ import { FormProvider, useForm, type Resolver } from 'react-hook-form'
 import { toast } from 'sonner'
 import { maskedCard } from '../../../lib/card'
 import { Button, Card, Input } from '../../../ui'
-import { useUpdateMe, type Me } from '../api'
+import type { Me, UpdateMeRequest } from '../api'
 import {
   emptyAddress,
   emptyCard,
@@ -77,8 +77,10 @@ function DetailsView({ me, onEdit }: { me: Me; onEdit: () => void }) {
   )
 }
 
-function DetailsForm({ me, onDone }: { me: Me; onDone: () => void }) {
-  const updateMe = useUpdateMe()
+/** Saves the form: `PUT /me` on the account page, `PUT /admin/customers/{id}` for an admin. */
+export type SaveDetails = (body: UpdateMeRequest) => Promise<unknown>
+
+function DetailsForm({ me, save, onDone }: { me: Me; save: SaveDetails; onDone: () => void }) {
   const [replaceCard, setReplaceCard] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -107,8 +109,8 @@ function DetailsForm({ me, onDone }: { me: Me; onDone: () => void }) {
   async function onSubmit(values: ProfileInput) {
     setFormError(null)
     try {
-      await updateMe.mutateAsync(values)
-      toast.success('Profile updated')
+      await save(values)
+      toast.success('Details saved')
       onDone()
     } catch (e) {
       setFormError(
@@ -176,10 +178,10 @@ function DetailsForm({ me, onDone }: { me: Me; onDone: () => void }) {
   )
 }
 
-export function DetailsTab({ me }: { me: Me }) {
+export function DetailsTab({ me, save }: { me: Me; save: SaveDetails }) {
   const [editing, setEditing] = useState(false)
   return editing ? (
-    <DetailsForm me={me} onDone={() => setEditing(false)} />
+    <DetailsForm me={me} save={save} onDone={() => setEditing(false)} />
   ) : (
     <DetailsView me={me} onEdit={() => setEditing(true)} />
   )

@@ -197,7 +197,29 @@ function Shell() {
       <footer className="border-t border-line py-6 text-center text-sm text-ink-soft">
         Private course project — EECS 4413
       </footer>
-      <Toaster richColors position="top-right" />
+      <Toaster
+        position="bottom-right"
+        offset={20}
+        gap={10}
+        toastOptions={{
+          unstyled: true,
+          duration: 3500,
+          classNames: {
+            // A game-tile card with a coloured edge by type; text stays in the ink colours.
+            toast:
+              'flex w-[min(360px,calc(100vw-2.5rem))] items-start gap-3 rounded-2xl border border-l-[6px] border-line bg-paper px-4 py-3 text-ink shadow-tile',
+            title: 'font-semibold leading-snug',
+            description: 'text-sm text-ink-soft',
+            icon: 'mt-0.5 shrink-0',
+            success: 'border-l-success [&_[data-icon]]:text-success',
+            error: 'border-l-accent [&_[data-icon]]:text-accent',
+            info: 'border-l-primary [&_[data-icon]]:text-primary',
+            warning: 'border-l-meeple [&_[data-icon]]:text-ink',
+            actionButton:
+              'ml-auto rounded-lg bg-primary px-3 py-1 text-sm font-semibold text-white hover:bg-primary-dark',
+          },
+        }}
+      />
     </div>
   )
 }

@@ -3,7 +3,7 @@ info:
   title: fluffygamenights API
   version: 0.1.0
   description: |
-    Backend API for the fluffygamenights online board-game store. This file currently covers the catalog, auth, profile (including order history), cart and checkout slices; other areas (reviews, admin) will be added as new paths and components.
+    Backend API for the fluffygamenights online board-game store. This file covers the catalog, auth, profile (including order history), cart, checkout and admin slices.
 
     Conventions
     - JSON bodies use camelCase property names.
@@ -28,6 +28,8 @@ tags:
     description: Guest and signed-in shopping carts. Every cart response is fully re-priced by the server.
   - name: checkout
     description: Turning the signed-in customer's cart into an order.
+  - name: admin
+    description: Store administration. Every operation needs the JWT of an ADMIN account; a customer gets `403 FORBIDDEN`.
 paths:
   /products:
     get:
@@ -574,6 +576,315 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/orders:
+    get:
+      operationId: adminListSales
+      summary: Sales history
+      description: Newest first. `from` and `to` are store-local dates (America/Toronto), both inclusive.
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: customerId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: productId
+          in: query
+          description: Only orders that contain this product.
+          schema: { type: integer, format: int64 }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          description: 0-based page index.
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: A page of sales.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalePage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /admin/orders/{id}:
+    get:
+      operationId: adminGetOrder
+      summary: One order, any customer
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /admin/customers:
+    get:
+      operationId: adminListCustomers
+      summary: Search customer accounts
+      description: "`q` matches name or email."
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          description: 0-based page index.
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: A page of customers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /admin/customers/{id}:
+    get:
+      operationId: adminGetCustomer
+      summary: One customer account
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: The customer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: adminUpdateCustomer
+      summary: Update a customer account
+      description: Same body and rules as `PUT /me`.
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMeRequest"
+      responses:
+        "200":
+          description: The updated customer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /admin/products:
+    get:
+      operationId: adminListProducts
+      summary: All products, including inactive ones
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [price_asc, price_desc, name_asc, name_desc], default: name_asc }
+        - name: page
+          in: query
+          description: 0-based page index.
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 48, default: 20 }
+      responses:
+        "200":
+          description: A page of products.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: adminAddProduct
+      summary: Add a product
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewProductRequest"
+      responses:
+        "201":
+          description: The new product.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: "`SKU_TAKEN`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /admin/products/{id}/stock:
+    patch:
+      operationId: adminChangeStock
+      summary: Add or remove stock
+      description: Stock never goes below 0 (`409 INSUFFICIENT_STOCK`). Each change is recorded in the inventory history as `ADJUSTMENT`.
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockChangeRequest"
+      responses:
+        "200":
+          description: The product with its new stock.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`INSUFFICIENT_STOCK`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /admin/inventory/history:
+    get:
+      operationId: adminInventoryHistory
+      summary: Stock changes, newest first
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: page
+          in: query
+          description: 0-based page index.
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: A page of inventory events.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryEventPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     bearerAuth:
@@ -608,6 +919,12 @@ components:
             $ref: "#/components/schemas/Error"
     Unauthenticated:
       description: Missing, invalid or expired JWT (`UNAUTHENTICATED`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Signed in, but not an administrator (`FORBIDDEN`).
       content:
         application/json:
           schema:
@@ -1036,6 +1353,100 @@ components:
         size: { type: integer, minimum: 1 }
         totalItems: { type: integer, format: int64, minimum: 0 }
         totalPages: { type: integer, minimum: 0 }
+    Sale:
+      type: object
+      additionalProperties: false
+      description: An order summary plus its customer, for the sales history.
+      required: [id, orderNumber, status, createdAt, itemCount, totalCents, userId, customerName, customerEmail]
+      properties:
+        id: { type: integer, format: int64 }
+        orderNumber: { type: string }
+        status: { type: string, enum: [PLACED, SHIPPED, DELIVERED] }
+        createdAt: { type: string, format: date-time }
+        itemCount: { type: integer, minimum: 0 }
+        totalCents: { type: integer, minimum: 0 }
+        userId: { type: integer, format: int64 }
+        customerName: { type: string }
+        customerEmail: { type: string }
+    SalePage:
+      type: object
+      additionalProperties: false
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Sale" }
+        page: { type: integer, minimum: 0, description: 0-based page index. }
+        size: { type: integer, minimum: 1 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    CustomerPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Me" }
+        page: { type: integer, minimum: 0, description: 0-based page index. }
+        size: { type: integer, minimum: 1 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    InventoryEvent:
+      type: object
+      additionalProperties: false
+      required: [id, productId, sku, name, delta, stockAfter, reason, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        productId: { type: integer, format: int64 }
+        sku: { type: string }
+        name: { type: string }
+        delta: { type: integer, description: Positive adds stock, negative removes it. }
+        stockAfter: { type: integer, minimum: 0 }
+        reason: { type: string, enum: [INITIAL, SALE, ADJUSTMENT] }
+        actorEmail: { type: [string, "null"], description: The admin who made the change; null for sales. }
+        orderNumber: { type: [string, "null"], description: Set for SALE events. }
+        createdAt: { type: string, format: date-time }
+    InventoryEventPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/InventoryEvent" }
+        page: { type: integer, minimum: 0, description: 0-based page index. }
+        size: { type: integer, minimum: 1 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    NewProductRequest:
+      type: object
+      additionalProperties: false
+      description: Only the required fields must be sent; the rest have defaults (image `/img/placeholder.webp`, 2–4 players, 30 min, age 8, complexity 2).
+      required: [sku, name, description, category, brand, priceCents, stock]
+      properties:
+        sku: { type: string, maxLength: 40 }
+        name: { type: string, maxLength: 160 }
+        description: { type: string, maxLength: 5000 }
+        category: { type: string, description: An existing category slug from `/categories`. }
+        brand: { type: string, maxLength: 120 }
+        priceCents: { type: integer, minimum: 0, maximum: 1000000 }
+        stock: { type: integer, minimum: 0, maximum: 1000000 }
+        imageUrl: { type: string, description: "Like /img/name.webp" }
+        mechanics: { type: array, items: { type: string } }
+        moods: { type: array, items: { type: string } }
+        minPlayers: { type: integer, minimum: 1 }
+        maxPlayers: { type: integer, minimum: 1 }
+        playMinutes: { type: integer, minimum: 1 }
+        minAge: { type: integer, minimum: 0 }
+        complexity: { type: integer, minimum: 1, maximum: 5 }
+        rulesSummary: { type: string }
+    StockChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [delta]
+      properties:
+        delta: { type: integer, description: Non-zero. Positive adds stock, negative removes it. }
     ErrorCode:
       type: string
       enum:
@@ -1055,6 +1466,7 @@ components:
         - ALREADY_REVIEWED
         - RATE_LIMITED
         - PAYMENT_UNAVAILABLE
+        - INTERNAL_ERROR
     ErrorDetail:
       type: object
       additionalProperties: false
